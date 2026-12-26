@@ -84,12 +84,37 @@ def read(path):
 
 
 def profile_config(root=Path("/sys")):
-    values = dict(TLP_AUTO_SWITCH="1", TLP_PROFILE_AC="BAL", TLP_PROFILE_BAT="SAV")
-    for suffix in ("AC", "BAT", "SAV"):
-        values["CPU_BOOST_ON_" + suffix] = "0"
-        values["CPU_HWP_DYN_BOOST_ON_" + suffix] = "0"
-        values["CPU_ENERGY_PERF_POLICY_ON_" + suffix] = "power" if suffix == "SAV" else "balance_power"
-        values["AMDGPU_ABM_LEVEL_ON_" + suffix] = "0"
+    values = dict(
+        TLP_AUTO_SWITCH="1",
+        TLP_PROFILE_AC="BAL",
+        TLP_PROFILE_BAT="SAV",
+        # Game / Performance profile (tlp performance)
+        CPU_SCALING_GOVERNOR_ON_PRF="performance",
+        CPU_BOOST_ON_PRF="1",
+        CPU_HWP_DYN_BOOST_ON_PRF="1",
+        CPU_ENERGY_PERF_POLICY_ON_PRF="performance",
+        PLATFORM_PROFILE_ON_PRF="performance",
+        RADEON_DPM_PERF_LEVEL_ON_PRF="high",
+        PCIE_ASPM_ON_PRF="performance",
+        RUNTIME_PM_ON_PRF="on",
+        RUNTIME_PM_DRIVER_DENYLIST="mei_me nouveau nvidia xhci_hcd",
+        AMDGPU_ABM_LEVEL_ON_PRF="0",
+        WIFI_PWR_ON_PRF="off",
+        # Balanced profile (default on AC)
+        CPU_BOOST_ON_BAL="0",
+        CPU_HWP_DYN_BOOST_ON_BAL="0",
+        CPU_ENERGY_PERF_POLICY_ON_BAL="balance_power",
+        RADEON_DPM_PERF_LEVEL_ON_BAL="auto",
+        RUNTIME_PM_ON_BAL="auto",
+        AMDGPU_ABM_LEVEL_ON_BAL="0",
+        # Eco profile (default on Battery)
+        CPU_BOOST_ON_SAV="0",
+        CPU_HWP_DYN_BOOST_ON_SAV="0",
+        CPU_ENERGY_PERF_POLICY_ON_SAV="power",
+        RADEON_DPM_PERF_LEVEL_ON_SAV="low",
+        RUNTIME_PM_ON_SAV="auto",
+        AMDGPU_ABM_LEVEL_ON_SAV="0",
+    )
     # A discrete frequency table permits a hardware-relative Eco ceiling.
     # On pstate/EPP systems no fixed frequency is guessed.
     policies = list((root / "devices/system/cpu/cpufreq").glob("policy*"))
@@ -109,7 +134,11 @@ def profile_config(root=Path("/sys")):
 
 
 def config_text(values):
-    return MARKER + "\n" + "\n".join(key + "=" + value for key, value in values.items()) + "\n"
+    lines = [
+        f'{key}="{value}"' if (" " in value or not value) else f"{key}={value}"
+        for key, value in values.items()
+    ]
+    return MARKER + "\n" + "\n".join(lines) + "\n"
 
 
 def precheck():
@@ -153,8 +182,7 @@ def install():
         restore_file(TARGET, before)
         run(tlp, "start", check=False)
         raise
-    print("Installed: AC -> Balanced, battery -> Eco. Turbo off where supported.")
-    print("No brightness, GPU driver or fan settings were changed.")
+    print("Installed: AC -> Balanced, battery -> Eco, Game -> Performance (CPU Turbo + dGPU high).")
     print("Saved configuration: " + str(BACKUP))
     print("Restore with battery --rollback.")
 
@@ -185,7 +213,7 @@ def rule_content(user, executable):
         + "\n"
         + user
         + " ALL=(root) NOPASSWD: "
-        + ", ".join(executable + " " + mode for mode in ("balanced", "power-saver", "auto"))
+        + ", ".join(executable + " " + mode for mode in ("performance", "balanced", "power-saver", "auto"))
         + "\n"
     )
 
@@ -213,7 +241,9 @@ def permissions(revoke=False):
     except BaseException:
         restore_file(RULE, before, 0o440)
         raise
-    print("Previous permissions restored." if revoke else "Passwordless Balanced, Eco and Auto enabled.")
+    print(
+        "Previous permissions restored." if revoke else "Passwordless Game, Balanced, Eco and Auto enabled."
+    )
 
 
 def main():

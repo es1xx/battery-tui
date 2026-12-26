@@ -4,8 +4,8 @@
 
 ### Power, quietly.
 
-Two power profiles. One calm terminal.<br>
-Plug in for Balanced. Unplug for Eco.
+Three power profiles. One calm terminal.<br>
+Plug in for Balanced. Unplug for Eco. Press 3 for Game.
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-67e8f9)
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-a3ff79)
@@ -13,7 +13,7 @@ Plug in for Balanced. Unplug for Eco.
 [![Tests](https://github.com/es1xx/battery-tui/actions/workflows/tests.yml/badge.svg)](https://github.com/es1xx/battery-tui/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ffd580)](LICENSE)
 
-[Get started](#get-started) · [Profiles](#two-modes-less-fuss) · [Controls](#controls) · [Full guide](docs/GUIDE.md) · [Verification](VERIFICATION.md)
+[Get started](#get-started) · [Profiles](#three-modes-less-fuss) · [Controls](#controls) · [Full guide](docs/GUIDE.md) · [Verification](VERIFICATION.md)
 
 ![Battery TUI running its built-in demo: Balanced and Eco cards, battery charge, temperature and power readings](docs/images/battery-demo.png)
 
@@ -28,8 +28,8 @@ See your charge, CPU temperature, power draw and runtime estimate, then choose
 Balanced or Eco with a keypress. Once configured, TLP handles cable changes
 with the dashboard closed.
 
-- **Two useful modes.** Balanced for plugged-in work, Eco for browsing and light
-  work away from the charger. Turbo is disabled where the hardware supports it.
+- **Three useful modes.** Balanced for plugged-in work, Eco for browsing and light
+  work away from the charger, and Game / Performance for full CPU Turbo and high-performance discrete GPU.
 - **Hardware discovery.** Reads Linux sysfs instead of assuming a laptop model,
   battery name, CPU brand or GPU address. Supports multiple system batteries.
 - **Your screen stays yours.** No automatic brightness changes, theme changes,
@@ -76,16 +76,17 @@ detects settings overridden by `/etc/tlp.conf`. It never disables another power
 manager on your behalf. Read the [setup guide](docs/GUIDE.md#setup-and-rollback)
 before applying it to a customized system.
 
-## Two modes, less fuss
+## Three modes, less fuss
 
-| | Balanced | Eco |
-| :-- | :-- | :-- |
-| Automatic selection | Charger connected | Charger disconnected |
-| CPU turbo | Off where supported | Off where supported |
-| CPU energy preference | Balance power | Power saving |
-| CPU ceiling | Existing policy | Derived from discrete frequency tables, when available |
-| Screen brightness | User-controlled | User-controlled |
-| Desktop appearance | Unchanged | Unchanged |
+| | Balanced | Eco | Game / Performance |
+| :-- | :-- | :-- | :-- |
+| Automatic selection | Charger connected | Charger disconnected | Manual (`3` / `--game`) |
+| CPU turbo | Off where supported | Off where supported | **On** (`performance` governor) |
+| CPU energy preference | Balance power | Power saving | **Performance** |
+| Discrete GPU (AMD) | Auto-sleep | Low power / auto-sleep | **Awake + DPM high + PCIe performance** |
+| Wi-Fi power saving | Default | Default | **Off** (lower latency) |
+| CPU ceiling | Existing policy | Derived from discrete frequency tables, when available | Uncapped |
+| Screen brightness | User-controlled | User-controlled | User-controlled |
 
 There are no laptop-specific frequency constants in the shared configuration.
 On CPUs with discrete frequency tables, setup chooses an Eco ceiling from the
@@ -102,14 +103,14 @@ and after resume.
 
 | Key | Action |
 | :-- | :-- |
-| `1` / `2` | Select Balanced / Eco |
-| `←` / `↑` / `H` / `K` | Select Balanced |
-| `→` / `↓` / `Tab` / `J` / `L` | Toggle selected card |
+| `1` / `2` / `3` | Select Balanced / Eco / Game |
+| `←` / `↑` / `H` / `K` | Previous card |
+| `→` / `↓` / `Tab` / `J` / `L` | Next card |
 | `Enter` | Apply the selected mode |
 | `A` | Restore the mode matching the current power source |
 | `Q` / `Esc` / `Ctrl+C` | Quit |
 
-In compact mode, `1` and `2` apply the mode directly. Demo mode never applies
+In compact mode, `1`, `2`, and `3` apply the mode directly. Demo mode never applies
 system changes.
 
 ### Skip repeated password prompts
@@ -119,7 +120,7 @@ battery --enable-no-password
 ```
 
 Authenticate once. This installs a validated, root-owned sudoers rule allowing
-your user to run only the exact TLP commands for **Balanced, Eco and Auto**.
+your user to run only the exact TLP commands for **Game, Balanced, Eco and Auto**.
 Installation and rollback still require administrator access. Undo with
 `battery --disable-no-password`; this restores any previous rule at that path.
 
@@ -129,10 +130,11 @@ Installation and rollback still require administrator access. Undo with
 battery --status       # Human-readable snapshot
 battery --json         # Read-only machine-readable telemetry
 battery --doctor       # Check TLP support and routing configuration
-battery --balanced    # Select Balanced
-battery --eco         # Select Eco
-battery --auto        # Match the current power source
-battery --rollback    # Restore the previous TLP drop-in
+battery --balanced     # Select Balanced
+battery --eco          # Select Eco
+battery --game         # Select Game / Performance (alias: --performance)
+battery --auto         # Match the current power source
+battery --rollback     # Restore the previous TLP drop-in
 ```
 
 The [full guide](docs/GUIDE.md) covers permissions, existing configurations,

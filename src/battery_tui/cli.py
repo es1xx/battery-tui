@@ -27,9 +27,13 @@ def parser():
         ("disable-no-password", "Restore previous profile permissions (sudo)"),
         ("balanced", "Apply Balanced"),
         ("eco", "Apply Eco"),
+        ("game", "Apply Game / Performance (CPU Turbo + dGPU max)"),
         ("auto", "Select the profile matching the power source"),
     ):
-        group.add_argument("--" + flag, action="store_true", help=description)
+        if flag == "game":
+            group.add_argument("--game", "--performance", dest="game", action="store_true", help=description)
+        else:
+            group.add_argument("--" + flag, action="store_true", help=description)
     return result
 
 
@@ -41,6 +45,7 @@ def execute(args, argument_parser):
         or args.disable_no_password
         or args.balanced
         or args.eco
+        or args.game
         or args.auto
     )
     if args.demo and mutating:
@@ -61,7 +66,17 @@ def execute(args, argument_parser):
         state = demo() if args.demo else snapshot()
         print(json.dumps(state, indent=2) if args.json else preview(state))
         return 0
-    action = "balanced" if args.balanced else "power-saver" if args.eco else "auto" if args.auto else None
+    action = (
+        "balanced"
+        if args.balanced
+        else "power-saver"
+        if args.eco
+        else "performance"
+        if args.game
+        else "auto"
+        if args.auto
+        else None
+    )
     if action is None:
         if not sys.stdin.isatty() or not sys.stdout.isatty():
             argument_parser.error("Open an interactive terminal, or use --status.")

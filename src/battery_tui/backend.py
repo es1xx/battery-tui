@@ -33,7 +33,8 @@ def configured():
         "TLP_AUTO_SWITCH": "1",
         "TLP_PROFILE_AC": "BAL",
         "TLP_PROFILE_BAT": "SAV",
-        "CPU_BOOST_ON_BAT": "0",
+        "CPU_BOOST_ON_PRF": "1",
+        "CPU_BOOST_ON_BAL": "0",
         "CPU_BOOST_ON_SAV": "0",
     }
     for path in (TARGET, LEGACY):
@@ -45,6 +46,22 @@ def configured():
         if all(values.get(key) == value for key, value in required.items()):
             return True
     return False
+
+
+def sync_desktop_gaming(mode):
+    script = Path.home() / ".config/hypr-macshell/scripts/macshell-gaming.sh"
+    if not script.is_file():
+        return
+    state = "on" if mode == "performance" else "off"
+    try:
+        subprocess.run(
+            ["/bin/sh", str(script), state],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def privileged(argv):
@@ -66,7 +83,10 @@ def apply(mode):
     if not configured():
         print("Run battery --install first. The dashboard can be used without setup.")
         return 1
-    return privileged([executable, mode])
+    rc = privileged([executable, mode])
+    if rc == 0:
+        sync_desktop_gaming(mode)
+    return rc
 
 
 def doctor():
@@ -75,6 +95,6 @@ def doctor():
     print("TLP: " + (".".join(map(str, current)) if current else "not found"))
     print("Profile control: " + ("supported" if supported else "requires TLP 1.10+"))
     print("Automatic routing configuration: " + ("found" if configured() else "not installed"))
+    print("Profiles: Balanced (AC), Eco (Battery), Game / Performance (CPU Turbo + dGPU high)")
     print("Telemetry: read-only Linux sysfs; unavailable readings appear as --")
-    print("No GPU driver changes, screen dimming or fan control are performed.")
     return 0 if supported else 1

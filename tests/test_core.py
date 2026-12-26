@@ -109,7 +109,7 @@ class Telemetry(unittest.TestCase):
 class Control(unittest.TestCase):
     def test_demo_rejects_system_changes(self):
         argument_parser = parser()
-        for flag in ("--eco", "--install", "--enable-no-password", "--rollback"):
+        for flag in ("--eco", "--game", "--performance", "--install", "--enable-no-password", "--rollback"):
             with self.subTest(flag=flag), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
                     execute(argument_parser.parse_args(["--demo", flag]), argument_parser)
@@ -130,9 +130,32 @@ class Control(unittest.TestCase):
             patch.object(backend, "configured", return_value=True),
             patch.object(backend, "command", return_value="/usr/sbin/tlp"),
             patch.object(backend, "privileged", return_value=0) as privileged,
+            patch.object(backend, "sync_desktop_gaming") as sync_gaming,
         ):
             self.assertEqual(backend.apply("power-saver"), 0)
             privileged.assert_called_once_with(["/usr/sbin/tlp", "power-saver"])
+            sync_gaming.assert_called_once_with("power-saver")
+
+    def test_game_profile_applies_performance(self):
+        with (
+            patch.object(backend, "version", return_value=(1, 11, 0)),
+            patch.object(backend, "configured", return_value=True),
+            patch.object(backend, "command", return_value="/usr/sbin/tlp"),
+            patch.object(backend, "privileged", return_value=0) as privileged,
+            patch.object(backend, "sync_desktop_gaming") as sync_gaming,
+        ):
+            self.assertEqual(backend.apply("performance"), 0)
+            privileged.assert_called_once_with(["/usr/sbin/tlp", "performance"])
+            sync_gaming.assert_called_once_with("performance")
+
+    def test_game_profile_config_enables_turbo_and_dgpu(self):
+        values = setup.profile_config(Path("/nonexistent"))
+        self.assertEqual(values["CPU_BOOST_ON_PRF"], "1")
+        self.assertEqual(values["CPU_SCALING_GOVERNOR_ON_PRF"], "performance")
+        self.assertEqual(values["RADEON_DPM_PERF_LEVEL_ON_PRF"], "high")
+        self.assertEqual(values["RUNTIME_PM_ON_PRF"], "on")
+        self.assertNotIn("amdgpu", values["RUNTIME_PM_DRIVER_DENYLIST"])
+        self.assertIn("/usr/sbin/tlp performance", setup.rule_content("user-1", "/usr/sbin/tlp"))
 
     def test_sudoers_escapes_are_rejected(self):
         for user in ("ALL", "arch ALL=(ALL)", "a,b", "a\nroot", "user#"):
